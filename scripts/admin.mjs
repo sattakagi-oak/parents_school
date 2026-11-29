@@ -68,15 +68,15 @@ try {
     console.table(rows);
   } else if (cmd === 'webinar') {
     const { rows } = await db.query(
-      `select u.display_name, r.session_id, r.registered_at, r.session_changed_at,
+      `select u.display_name, r.session_id, r.registered_at, r.session_changed_at, r.consented_at, r.cancelled_at,
               r.day_before_sent_for = r.session_id as day_before_sent, r.morning_sent_for = r.session_id as morning_sent
          from parent_webinar_registrations r join parent_line_users u using (line_user_id)
         where r.webinar_key = $1 order by r.session_id, r.registered_at`, [WEBINAR.key]);
     for (const s of WEBINAR.sessions) {
       const list = rows.filter((r) => r.session_id === s.id);
-      console.log(`■ ${s.label}  ${list.length}名`);
+      console.log(`■ ${s.label}  ${list.length}名（うち欠席の連絡 ${list.filter((r) => r.cancelled_at).length}名）`);
       for (const r of list) {
-        console.log(`  - ${r.display_name || '(不明)'}  申込 ${date(r.registered_at)}${r.session_changed_at ? '（日程変更あり）' : ''}  前日リマインド:${r.day_before_sent ? '済' : '未'} 当日朝:${r.morning_sent ? '済' : '未'}`);
+        console.log(`  - ${r.display_name || '(不明)'}  申込 ${date(r.registered_at)}${r.session_changed_at ? '（日程変更あり）' : ''}${r.cancelled_at ? `  【欠席の連絡あり ${date(r.cancelled_at)}】` : ''}  前日リマインド:${r.day_before_sent ? '済' : '未'} 当日朝:${r.morning_sent ? '済' : '未'}`);
       }
     }
   } else if (cmd === 'audit') {

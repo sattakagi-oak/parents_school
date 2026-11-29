@@ -391,7 +391,8 @@ export function checkCompleteMessages({ offerConsult = false, askStage = false, 
 // Zoom の URL・ID・パスコードはコードに書かず、環境変数（WEBINAR_ZOOM_*）から読む。
 // ============================================================
 
-export const WEBINAR = {
+/** 2026年10月の回（日時を選ぶ形。4回） */
+export const WEBINAR_202610 = {
   key: 'jisoryoku_jiatama_202610',
   title: 'お子さんの「自走力」と「地頭」をきたえる',
   subtitle: 'わが子3人東大進学の塾長があかす、家庭での関わり方',
@@ -405,13 +406,48 @@ export const WEBINAR = {
   ],
   /** このテキストが相手から送られたら申込開始（告知メッセージのボタンに設定する文言は1行目） */
   startKeywords: ['無料講座に申し込む', '無料講座に申込む', '申込', '申し込む', '申し込み'],
+  /** この期間に新しく友だち追加した人には、挨拶と一緒に講座の案内を送る */
+  newFriendWindow: { from: '2026-10-19T14:01:00+09:00', until: '2026-10-21T21:00:00+09:00' },
 };
+
+/**
+ * 2026年12月の回（1回だけ）。consent: 画像の押し間違いがあるので、申込の前に
+ * キャンセルポリシーを見せ、「同意して申し込む」を押した人だけ申込完了にする。
+ */
+export const WEBINAR_202612 = {
+  key: 'jisoryoku_jiatama_202612',
+  title: 'お子さんの「自走力」と「地頭」をきたえる',
+  subtitle: 'わが子3人東大進学の塾長があかす、家庭での関わり方',
+  consent: true,
+  sessions: [
+    { id: '1204_am', label: '12/4（金）9:30〜10:30', start: '2026-12-04T09:30:00+09:00', end: '2026-12-04T10:30:00+09:00' },
+  ],
+  startKeywords: ['無料講座に申し込む', '無料講座に申込む', '無料講座', '申込', '申し込む', '申し込み'],
+  /** 一斉配信（11/29 22時）〜12/2 の新しい友だちに、挨拶と一緒に案内（12/3 は人が再度案内する） */
+  newFriendWindow: { from: '2026-11-29T22:00:00+09:00', until: '2026-12-03T00:00:00+09:00' },
+};
+
+/** いま受付中の講座。テストでは setWebinarForTest で差し替える */
+export let WEBINAR = WEBINAR_202612;
+export function setWebinarForTest(w) {
+  WEBINAR = w || WEBINAR_202612;
+}
+
+export const WEBINAR_CANCEL_POLICY = `ご都合が悪くなった場合は、講座開始までに公式LINEへ「欠席します」と一言ご連絡ください。理由は書かなくて大丈夫です。
+ご連絡なく欠席された場合は、次回以降の無料講座へのお申し込みをお受けできません。
+急なご事情で開始前の連絡が難しかった場合は、落ち着いてからご連絡ください。`;
+export const WEBINAR_AGREE_TEXT = '【無料講座】同意して申し込む';
+export const WEBINAR_DECLINE_TEXT = '【無料講座】今回はやめておく';
+export const WEBINAR_DECLINED = '承知しました😊\nまたのご案内をお待ちください。';
+export const WEBINAR_ABSENCE_DONE = 'ご連絡ありがとうございます😊\n欠席として承りました。\n\nまたの機会にお会いできるのを楽しみにしています。';
 
 /**
  * 期間中に新しく友だち追加した人（ブロック解除は除く）にだけ、挨拶と一緒に送る無料講座の告知。
  * 既存の友だちには公式アカウント管理画面から一斉配信済みのため、新規の人だけが対象。
  */
-export const WEBINAR_NEW_FRIEND_WINDOW = { from: '2026-10-19T14:01:00+09:00', until: '2026-10-21T21:00:00+09:00' };
+export function webinarNewFriendWindow() {
+  return WEBINAR.newFriendWindow;
+}
 
 function jstDate(d) {
   return new Date(d.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
@@ -419,6 +455,7 @@ function jstDate(d) {
 
 /** sessions は受付中の回。now の日付で「明日開催/本日開催」を切り替える */
 export function webinarNewFriendMessages(sessions, now) {
+  if (WEBINAR.consent) return webinarConsentNewFriendMessages(sessions);
   const first = sessions[0].start.slice(0, 10);
   const last = WEBINAR.sessions[WEBINAR.sessions.length - 1].start.slice(0, 10);
   const today = jstDate(now);
@@ -440,9 +477,26 @@ ${sessions.map((s) => `📅 ${s.label}`).join('\n')}
   return [{ type: 'text', text }];
 }
 
-const WEBINAR_HEADER = `【無料講座】
-${WEBINAR.title}
-〜${WEBINAR.subtitle}〜`;
+function webinarHeader() {
+  return `【無料講座】\n${WEBINAR.title}\n〜${WEBINAR.subtitle}〜`;
+}
+
+/**
+ * 次回の無料講座（申込の受付を始める前）。from〜until の間に「無料講座」などと送られてきたら、
+ * 受付中の回がなければ「このあとご案内します」と返す（申込はまだ保存しない）。
+ * WEBINAR に受付中の回があれば、ふつうの申込の流れになる（こちらは使われない）。
+ */
+export const WEBINAR_NEXT = {
+  label: '12/4（金）朝9:30〜',
+  from: '2026-11-26T00:00:00+09:00',
+  until: '2026-12-04T10:30:00+09:00',
+};
+
+export const WEBINAR_PENDING_REPLY = `メッセージありがとうございます😊
+${WEBINAR_NEXT.label}の無料講座ですね。
+
+お申し込みのご案内を、このあとこのLINEでお送りします。
+少々お待ちください🙏`;
 
 export const WEBINAR_CLOSED = 'ありがとうございます😊\nこちらの無料講座の受付は終了しました。またのご案内をお待ちください。';
 
@@ -498,27 +552,92 @@ export function webinarStartMessages(sessions) {
   return [
     {
       type: 'text',
-      text: `${WEBINAR_HEADER}\n\nお申し込みありがとうございます😊\n\n顔出しなし・ミュートでのご参加もOKです。\nもちろん、ご質問やご感想をいただけるととても嬉しいです。`,
+      text: `${webinarHeader()}\n\nお申し込みありがとうございます😊\n\n顔出しなし・ミュートでのご参加もOKです。\nもちろん、ご質問やご感想をいただけるととても嬉しいです。`,
     },
     webinarSessionMessage(sessions),
   ];
+}
+
+/** 新しい友だちへの案内（consent の講座）。一斉配信の文章に合わせる */
+function webinarConsentNewFriendMessages(sessions) {
+  const s = sessions[0];
+  const text = `【参加無料】${s.label.replace(/〜.*$/, '')}〜 オンライン講座のご案内😊
+
+「早くしなさい」と言わなくても、
+自分から動ける子に育てたい。
+そんな方に向けて、
+わが子3人が東大に進んだ私が
+家庭での関わり方をお話しします。
+
+📅 ${s.label}
+💻 Zoom（顔出しなし・ミュートOK）
+👶 幼稚園〜小学生のお子さんの保護者の方へ
+
+参加をご希望の方は、下のボタンからお申し込みください👇`;
+  return [{ type: 'text', text }, webinarConsentMessage(s)];
+}
+
+/** Zoomの名前をLINEの名前に合わせてもらう一文（出欠の確認のため。consent の講座のみ） */
+export function zoomNameLine(displayName) {
+  if (!WEBINAR.consent) return '';
+  return `\n\n※当日はお名前でお呼びできるよう、Zoomのお名前を「名字（LINEの表示名）」にしていただけると助かります。\n例：山田（${displayName || 'LINEの表示名'}）`;
+}
+
+/** 申込の確認＋キャンセルポリシー（consent の講座）。同意ボタンで申込完了 */
+export function webinarConsentMessage(session) {
+  return {
+    type: 'flex',
+    altText: `【無料講座】${session.label}のお申し込み`,
+    contents: {
+      type: 'bubble',
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'md',
+        contents: [
+          { type: 'text', text: '【無料講座】', size: 'sm', color: '#C45F4C', weight: 'bold' },
+          { type: 'text', text: WEBINAR.title, weight: 'bold', size: 'md', wrap: true },
+          { type: 'text', text: `📅 ${session.label}\n💻 Zoom（顔出しなし・ミュートでの参加もOK）`, size: 'sm', wrap: true, color: '#333333' },
+          { type: 'separator' },
+          { type: 'text', text: '▼ キャンセルについて', size: 'sm', weight: 'bold', color: '#333333' },
+          { type: 'text', text: WEBINAR_CANCEL_POLICY, size: 'xs', wrap: true, color: '#555555' },
+          { type: 'text', text: 'よろしければ、下のボタンでお申し込みください👇', size: 'sm', wrap: true, color: '#333333' },
+        ],
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'sm',
+        contents: [
+          { type: 'button', style: 'primary', color: '#E07A62', action: { type: 'message', label: '同意して申し込む', text: WEBINAR_AGREE_TEXT } },
+          { type: 'button', style: 'link', action: { type: 'message', label: '今回はやめておく', text: WEBINAR_DECLINE_TEXT } },
+        ],
+      },
+    },
+  };
+}
+
+/** すでに申込済みの人がもう一度申込しようとしたとき */
+export function webinarAlreadyRegisteredText(session) {
+  return `すでにお申し込みいただいています😊\n\n${webinarHeader()}\n\n【日時】${session.label}\n\nご都合が悪くなった場合は「欠席します」とだけ送ってください。`;
 }
 
 /**
  * 申込完了（日程変更後も同じ）。
  * zoom を渡した場合（前日リマインドの時刻を過ぎてからの申込）は Zoom 情報も入れる。
  */
-export function webinarCompleteMessages(session, { changed = false, zoom = null, morningStillComing = true } = {}) {
+export function webinarCompleteMessages(session, { changed = false, zoom = null, morningStillComing = true, displayName = null } = {}) {
   const head = changed ? '日程を変更しました😊' : 'お申し込みが完了しました😊';
   const zoomBlock = zoomText(zoom);
   const tail = zoomBlock
     ? `${zoomBlock}\n\nお時間になりましたら、上のリンクからご参加ください。${morningStillComing ? '\n当日の朝にもあらためてお送りします。' : ''}`
     : '開催が近づきましたら、前日の20時ごろと当日の朝に、このLINEで参加用のZoomリンクをお送りします。';
+  const text = `${head}\n\n${webinarHeader()}\n\n【日時】${session.label}\n【参加方法】Zoom（オンライン）\n\n顔出しなし・ミュートでのご参加もOKです。\nご質問やご感想もお気軽にどうぞ😊\n\n${tail}`;
+  if (WEBINAR.consent) {
+    return [{ type: 'text', text: `${text}${zoomNameLine(displayName)}\n\nご都合が悪くなった場合は、開始までに「欠席します」とだけ送ってください。` }];
+  }
   return [
-    {
-      type: 'text',
-      text: `${head}\n\n${WEBINAR_HEADER}\n\n【日時】${session.label}\n【参加方法】Zoom（オンライン）\n\n顔出しなし・ミュートでのご参加もOKです。\nご質問やご感想もお気軽にどうぞ😊\n\n${tail}`,
-    },
+    { type: 'text', text },
     {
       type: 'flex',
       altText: '日程を変更する',
@@ -549,10 +668,10 @@ export function webinarCompleteMessages(session, { changed = false, zoom = null,
 }
 
 /** リマインド。kind: day_before（前日20時台）/ morning（当日朝）/ hour_before（1時間前） */
-export function webinarReminderMessages(kind, session, zoom) {
+export function webinarReminderMessages(kind, session, zoom, { displayName = null } = {}) {
   const lead = {
-    day_before: `明日は無料講座の日です😊\n\n${WEBINAR_HEADER}\n\n【日時】${session.label}`,
-    morning: `本日、無料講座を開催します😊\n\n${WEBINAR_HEADER}\n\n【日時】本日 ${session.label.replace(/^.*）/, '')}`,
+    day_before: `明日は無料講座の日です😊\n\n${webinarHeader()}\n\n【日時】${session.label}`,
+    morning: `本日、無料講座を開催します😊\n\n${webinarHeader()}\n\n【日時】本日 ${session.label.replace(/^.*）/, '')}`,
     hour_before: `まもなく（1時間後）無料講座が始まります😊\n\n【日時】${session.label}`,
   }[kind];
   const after = {
@@ -561,7 +680,7 @@ export function webinarReminderMessages(kind, session, zoom) {
     hour_before: 'お時間になりましたら、上のリンクからご参加ください。',
   }[kind];
   const note = session.note ? `\n${session.note}` : '';
-  return [{ type: 'text', text: `${lead}${note}\n\n${zoomText(zoom)}\n\n${after}` }];
+  return [{ type: 'text', text: `${lead}${note}\n\n${zoomText(zoom)}\n\n${after}${zoomNameLine(displayName)}` }];
 }
 
 /**
@@ -582,5 +701,7 @@ export function parseButtonText(text) {
     return s ? { action: 'webinar_session', value: s.id } : null;
   }
   if (t === WEBINAR_CHANGE_TEXT) return { action: 'webinar_change' };
+  if (t === WEBINAR_AGREE_TEXT) return { action: 'webinar_agree' };
+  if (t === WEBINAR_DECLINE_TEXT) return { action: 'webinar_decline' };
   return null;
 }

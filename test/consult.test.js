@@ -4,6 +4,7 @@ import { baseEnv, freshDb, stubLine, signedRequest, ev, postback, user, OWNER, O
 import { POST as webhook } from '../api/line/webhook.js';
 import { classifyConsultText } from '../api/_lib/consult.js';
 import { setClockForTest } from '../api/_lib/webinar.js';
+import { setWebinarForTest, WEBINAR_202610 } from '../api/_lib/messages.js';
 
 let db;
 let calls;
@@ -18,12 +19,13 @@ async function answered(userId) {
 }
 
 beforeEach(async () => {
+  setWebinarForTest(WEBINAR_202610); // 10月の講座（日時を選ぶ形）でのテスト
   baseEnv({ LINE_SEND_MODE: 'test', LINE_TEST_USER_IDS: `${OWNER},${OTHER}`, WEBINAR_ENABLED: 'true' });
   db = await freshDb();
   calls = stubLine();
   setClockForTest(() => new Date('2026-11-20T12:00:00+09:00')); // 無料講座は受付終了後
 });
-afterEach(() => setClockForTest(null));
+afterEach(() => { setClockForTest(null); setWebinarForTest(null); });
 
 test('判定: 相談の言葉はexplicit、あいまいな言葉はcontextual、断り・長文・無関係はnull', () => {
   for (const t of ['個別診断', '個別診断お願いします', '診断したいです', 'しんだん', '個別相談', '個別相談お願いします', '個別相談を希望します！', '相談', '相談したいです', 'そうだん', '個別分析希望', '個別診断', '面談お願いします', '個別 相談']) {

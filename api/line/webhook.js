@@ -6,7 +6,8 @@ import { isValidLineUserId, matchesTestRegisterCode, isTestUser, sendMode } from
 import { getUser, markFollowed, markBlocked, upsertUser, recordEvent, addTestUser, removeTestUser, isRegisteredTestUser, resetTestUserProgress, markDiagnosisAppliedReported } from '../_lib/users.js';
 import { parsePostback, sendGreeting, handleStage, handleLegacySheet, handleCheckCount } from '../_lib/checklist.js';
 import { replyUntracked } from '../_lib/delivery.js';
-import { handleWebinarStart, handleWebinarSession, isWebinarStartText, newFriendWebinarMessages, availableSessions } from '../_lib/webinar.js';
+import { handleWebinarStart, handleWebinarSession, isWebinarStartText, newFriendWebinarMessages, availableSessions, isWebinarInterestText, handleWebinarPending,
+  handleWebinarAgree, handleWebinarDecline, isWebinarAbsenceText, handleWebinarAbsence } from '../_lib/webinar.js';
 import {
   TEST_REGISTER_PREFIX, TEST_UNREGISTER_TEXT, TEST_REGISTERED, TEST_UNREGISTERED,
   TEST_RESET_TEXT, TEST_RESET_DONE, TEST_START_TEXT, legacySheetFor, isAnalysisAppliedText, parseCheckCountText, parseButtonText,
@@ -87,6 +88,17 @@ export async function handleEvent(event) {
         await notifyAdmins(userId, 'applied', `個別診断を「申し込みました」と報告がありました。お支払いを確認し、候補日程を送ってください。${formUrl ? `\n\n▶ 面談後のレポート記入はこちら（この方専用・30日有効）\n${formUrl}` : ''}`);
         return 'message:diagnosis_applied_reported';
       }
+      // 無料講座の欠席の連絡（申込中の人だけ）
+      if (isWebinarAbsenceText(text)) {
+        const r = await handleWebinarAbsence(userId, replyToken, text);
+        if (r) return `message:${r}`;
+      }
+      // 「無料講座」などと届いた → 受付前なら「このあとご案内します」、受付中なら申込の案内
+      if (isWebinarInterestText(text)) {
+        const r = (await handleWebinarPending(userId, replyToken, text))
+          || (availableSessions().length ? await handleWebinarStart(userId, replyToken) : null);
+        if (r) return `message:${r}`;
+      }
       // 「個別診断」「お願いします」などの返信 → 案内カード。受付中の無料講座があるときの「申し込む」は無料講座を優先
       if (!(isWebinarStartText(text) && availableSessions().length)) {
         const r = await handleConsultText(userId, replyToken, text);
@@ -94,7 +106,7 @@ export async function handleEvent(event) {
       }
       // 無料講座の申込（告知メッセージのボタンから送られる文言）。WEBINAR_ENABLED までテスト用ユーザーのみ
       if (isWebinarStartText(text)) {
-        const r = await handleWebinarStart(userId, replyToken);
+        const r = (await handleWebinarPending(userId, replyToken, text)) || (await handleWebinarStart(userId, replyToken));
         if (r) return `message:${r}`;
       }
       // 旧導線の「①/②/1/2」（シート未取得の人のみ）
@@ -125,6 +137,8 @@ async function handleButtonText(userId, replyToken, button) {
     return r === 'webinar_not_open' ? null : r;
   }
   if (button.action === 'webinar_change') return handleWebinarStart(userId, replyToken, { changing: true });
+  if (button.action === 'webinar_agree') return handleWebinarAgree(userId, replyToken);
+  if (button.action === 'webinar_decline') return handleWebinarDecline(userId, replyToken);
   return null;
 }
 

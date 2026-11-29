@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { baseEnv, freshDb, stubLine, signedRequest, ev, postback, OWNER, OTHER } from './helpers.js';
 import { POST as webhook } from '../api/line/webhook.js';
 import { setClockForTest } from '../api/_lib/webinar.js';
+import { setWebinarForTest, WEBINAR_202610 } from '../api/_lib/messages.js';
 
 const ADMIN = 'U' + 'a'.repeat(32);
 let db;
@@ -13,13 +14,14 @@ const text = (userId, t) => ev('message', userId, { message: { type: 'text', id:
 const notices = () => calls.sends().filter((c) => c.url.endsWith('/push') && c.body.to === ADMIN).map((c) => c.body.messages[0].text);
 
 beforeEach(async () => {
+  setWebinarForTest(WEBINAR_202610); // 10月の講座（日時を選ぶ形）でのテスト
   baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true', WEBINAR_ENABLED: 'true' });
   db = await freshDb();
   calls = stubLine();
   setClockForTest(() => new Date('2026-10-19T12:00:00+09:00'));
   await db.query('insert into parent_line_notify_targets (line_user_id) values ($1)', [ADMIN]);
 });
-afterEach(() => setClockForTest(null));
+afterEach(() => { setClockForTest(null); setWebinarForTest(null); });
 
 test('通知: チェック数（初回のみ）・申込報告・無料講座申込・自由メッセージを通知先へ push', async () => {
   await send(postback(OWNER, 'action=stage&value=elementary_lower'));

@@ -6,7 +6,7 @@ import {
 import { POST as webhook } from '../api/line/webhook.js';
 import { GET as cron } from '../api/cron/webinar-reminders.js';
 import { setClockForTest, runWebinarReminders, reminderTimes } from '../api/_lib/webinar.js';
-import { WEBINAR, webinarSession, parseButtonText } from '../api/_lib/messages.js';
+import { WEBINAR, WEBINAR_202610, WEBINAR_202612, setWebinarForTest, webinarSession, parseButtonText } from '../api/_lib/messages.js';
 
 const CRON_SECRET = 'c'.repeat(40);
 const ZOOM = {
@@ -42,8 +42,9 @@ beforeEach(async () => {
   calls = stubLine();
   at('2026-10-14T12:00:00+09:00');
   setClockForTest(() => now);
+  setWebinarForTest(WEBINAR_202610);
 });
-afterEach(() => setClockForTest(null));
+afterEach(() => { setClockForTest(null); setWebinarForTest(null); });
 
 async function register(userId, sessionId) {
   await send(text(userId, '無料講座に申し込む'));
@@ -361,4 +362,165 @@ test('旧ボタン（postback）の日時選択・日程変更も引き続き使
   assert.equal((await reg(OWNER)).session_id, '1021_am');
   await send(postback(OWNER, 'action=webinar_change'));
   assert.deepEqual(sessionIds(lastReply()[0]), ['1020_am', '1020_pm', '1021_am', '1021_pm']);
+});
+
+// ---------- 次回の無料講座（申込の受付前） ----------
+
+test('受付前: 「無料講座」などに「このあとご案内します」と返し、美穂先生に通知（申込は保存しない）', async () => {
+  baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true', LINE_TEST_USER_IDS: OWNER, CRON_SECRET, ...ZOOM });
+  at('2026-11-29T12:00:00+09:00');
+  await db.query('insert into parent_line_notify_targets (line_user_id) values ($1)', [THIRD]);
+  for (const t of ['無料講座', '無料講座に申し込みたいです！', 'セミナー参加希望です', '無料講座に申し込む', '申し込む']) {
+    calls = stubLine();
+    await send(text(OTHER, t));
+    assert.match(lastReply()[0].text, /12\/4（金）朝9:30〜の無料講座ですね。/, t);
+    assert.match(lastReply()[0].text, /少々お待ちください/);
+    assert.equal(lastReply().length, 1);
+    assert.match(pushes()[0].body.messages[0].text, /無料講座（12\/4（金）朝9:30〜）の希望が届きました/);
+  }
+  assert.equal(await reg(OTHER), undefined);
+  const { rows } = await db.query(`select count(*)::int n from parent_line_events where line_user_id = $1 and event_type = 'webinar_waitlist'`, [OTHER]);
+  assert.equal(rows[0].n, 5);
+});
+
+test('受付前: 関係ないメッセージ・本講座・長文・断りには返さない', async () => {
+  baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true', LINE_TEST_USER_IDS: OWNER, CRON_SECRET, ...ZOOM });
+  at('2026-11-29T12:00:00+09:00');
+  for (const t of ['こんにちは', '本講座について知りたいです', '無料講座はキャンセルします', '無料講座に参加したいのですが、子どもが小さくて途中で抜けるかもしれません。それでも大丈夫でしょうか？']) {
+    await send(text(OTHER, t));
+  }
+  assert.equal(replies().length, 0);
+});
+
+test('受付前の期間外（講座の終了後）は、受付前の返信をしない', async () => {
+  baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true', LINE_TEST_USER_IDS: OWNER, CRON_SECRET, ...ZOOM });
+  at('2026-12-04T11:00:00+09:00');
+  await send(text(OTHER, '無料講座'));
+  assert.equal(replies().length, 0);
+});
+
+// ---------- 12月の講座（1回だけ・キャンセルポリシーに同意して申込） ----------
+
+const dec = () => {
+  baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true', WEBINAR_ENABLED: 'true', CRON_SECRET, ...ZOOM });
+  setWebinarForTest(WEBINAR_202612); at('2026-11-29T22:30:00+09:00'); };
+const agree = (u) => text(u, '【無料講座】同意して申し込む');
+const notifyTo = async () => db.query('insert into parent_line_notify_targets (line_user_id) values ($1)', [THIRD]);
+const notices = () => pushes().filter((p) => p.body.to === THIRD).map((p) => p.body.messages[0].text);
+
+test('12月: タップ → 確認カード（キャンセルポリシー＋2つのボタン）。まだ保存も通知もしない', async () => {
+  dec(); await notifyTo();
+  await send(text(OWNER, '無料講座に申し込む'));
+  const [card] = lastReply();
+  assert.equal(card.type, 'flex');
+  const body = JSON.stringify(card.contents);
+  assert.match(body, /12\/4（金）9:30〜10:30/);
+  assert.match(body, /講座開始までに公式LINEへ「欠席します」と一言ご連絡ください/);
+  assert.match(body, /次回以降の無料講座へのお申し込みをお受けできません/);
+  assert.match(body, /落ち着いてからご連絡ください/);
+  assert.deepEqual(card.contents.footer.contents.map((b) => b.action.text), ['【無料講座】同意して申し込む', '【無料講座】今回はやめておく']);
+  assert.equal(await reg(OWNER), undefined);
+  assert.equal(notices().length, 0);
+});
+
+test('12月: 「同意して申し込む」で申込完了（同意日時を保存）、みほ先生に通知。もう一度押しても二重にならない', async () => {
+  dec(); await notifyTo();
+  await db.query(`insert into parent_line_users (line_user_id, display_name) values ($1, 'さくら')`, [OWNER]);
+  await send(text(OWNER, '無料講座'));
+  await send(agree(OWNER));
+  const r = await reg(OWNER);
+  assert.equal(r.session_id, '1204_am');
+  assert.equal(r.webinar_key, 'jisoryoku_jiatama_202612');
+  assert.ok(r.consented_at);
+  const [done] = lastReply();
+  assert.match(done.text, /^お申し込みが完了しました😊/);
+  assert.match(done.text, /Zoomのお名前を「名字（LINEの表示名）」にしていただけると助かります。\n例：山田（さくら）/);
+  assert.match(done.text, /「欠席します」とだけ送ってください/);
+  assert.equal(lastReply().length, 1, '日程変更ボタンは出さない');
+  assert.equal(notices().length, 1);
+  assert.match(notices()[0], /無料講座に申し込みました：12\/4（金）9:30〜10:30/);
+
+  await send(agree(OWNER));
+  assert.match(lastReply()[0].text, /すでにお申し込みいただいています/);
+  await send(text(OWNER, '無料講座に申し込む'));
+  assert.match(lastReply()[0].text, /すでにお申し込みいただいています/);
+  assert.equal(notices().length, 1);
+});
+
+test('12月: 「今回はやめておく」は保存も通知もしない', async () => {
+  dec(); await notifyTo();
+  await send(text(OWNER, '無料講座に申し込む'));
+  await send(text(OWNER, '【無料講座】今回はやめておく'));
+  assert.match(lastReply()[0].text, /承知しました/);
+  assert.equal(await reg(OWNER), undefined);
+  assert.equal(notices().length, 0);
+});
+
+test('12月: 「欠席します」→ 欠席として記録・通知、リマインドは送らない。申し込み直すと戻る', async () => {
+  dec(); await notifyTo();
+  await send(agree(OWNER));
+  await send(text(OWNER, '欠席します'));
+  assert.match(lastReply()[0].text, /欠席として承りました/);
+  assert.ok((await reg(OWNER)).cancelled_at);
+  assert.match(notices().at(-1), /欠席の連絡がありました/);
+  let r = await runWebinarReminders('day_before', { now: new Date('2026-12-03T20:05:00+09:00') });
+  assert.equal(r.results.sent, undefined);
+
+  await send(agree(OWNER));
+  assert.match(lastReply()[0].text, /^お申し込みが完了しました/);
+  assert.equal((await reg(OWNER)).cancelled_at, null);
+  assert.match(notices().at(-1), /（欠席の連絡のあと）あらためて申し込みました/);
+  r = await runWebinarReminders('day_before', { now: new Date('2026-12-03T20:05:00+09:00') });
+  assert.equal(r.results.sent, 1);
+});
+
+test('12月: 申込していない人の「欠席します」「キャンセル」は通常のメッセージ（通知のみ）', async () => {
+  dec();
+  await send(text(OWNER, '欠席します'));
+  assert.equal(replies().length, 0);
+});
+
+test('12月: リマインドは前日20時台と当日朝8時台。Zoom情報とLINEの名前を入れる', async () => {
+  dec();
+  await db.query(`insert into parent_line_users (line_user_id, display_name) values ($1, 'さくら')`, [OWNER]);
+  await send(agree(OWNER));
+  const t = reminderTimes(webinarSession('1204_am'));
+  assert.equal(t.day_before.toISOString(), new Date('2026-12-03T20:00:00+09:00').toISOString());
+  assert.equal(t.morning.toISOString(), new Date('2026-12-04T08:00:00+09:00').toISOString());
+  await runWebinarReminders('day_before', { now: new Date('2026-12-03T20:05:00+09:00') });
+  await runWebinarReminders('morning', { now: new Date('2026-12-04T08:05:00+09:00') });
+  const [p1, p2] = pushes().map((p) => p.body.messages[0].text);
+  assert.match(p1, /明日は無料講座の日です/);
+  assert.match(p2, /本日、無料講座を開催します/);
+  for (const m of [p1, p2]) {
+    assert.ok(m.includes(ZOOM.WEBINAR_ZOOM_URL));
+    assert.match(m, /例：山田（さくら）/);
+  }
+});
+
+test('12月: 前日20時以降の申込は完了メッセージにZoom。開始後は受付終了', async () => {
+  dec();
+  at('2026-12-03T21:00:00+09:00');
+  await send(agree(OWNER));
+  assert.ok(lastReply()[0].text.includes(ZOOM.WEBINAR_ZOOM_URL));
+  at('2026-12-04T09:31:00+09:00');
+  await send(agree(OTHER));
+  await send(text(OTHER, '無料講座に申し込む'));
+  assert.equal(await reg(OTHER), undefined);
+});
+
+test('12月: 11/29 22時〜12/2の新しい友だちには、挨拶に案内（文章＋確認カード）を添える。期間外・ブロック解除は挨拶のみ', async () => {
+  dec();
+  const follow = (u, isUnblocked = false) => ev('follow', u, { follow: { isUnblocked } });
+  const lastCount = () => lastReply().length;
+  at('2026-11-29T21:59:00+09:00'); await send(follow(OWNER)); assert.equal(lastCount(), 2);
+  await db.query('delete from parent_line_users');
+  at('2026-11-30T10:00:00+09:00'); await send(follow(OWNER));
+  assert.equal(lastCount(), 4);
+  assert.match(lastReply()[2].text, /【参加無料】12\/4（金）9:30〜 オンライン講座のご案内/);
+  assert.equal(lastReply()[3].type, 'flex');
+  await db.query('delete from parent_line_users');
+  at('2026-11-30T10:00:00+09:00'); await send(follow(OWNER, true)); assert.equal(lastCount(), 2);
+  await db.query('delete from parent_line_users');
+  at('2026-12-03T00:00:00+09:00'); await send(follow(OWNER)); assert.equal(lastCount(), 2);
 });
