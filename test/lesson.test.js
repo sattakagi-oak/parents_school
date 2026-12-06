@@ -169,11 +169,12 @@ test('送れなかった分は cron で送り直す。申込済みの人には�
   await answer(OTHER);
   assert.equal(pushesTo(OWNER).length, 0);
 
-  // 10分たっていなければ送らない
+  // 5分たっていなければ送らない
   assert.equal((await sweepLessonOffers({ now: new Date() })).candidates, 0);
   const r = await sweepLessonOffers({ now: new Date(Date.now() + 20 * 60e3) });
   assert.deepEqual(r, { candidates: 1, results: { sent: 1 } }, 'OTHER はテスト用ユーザーではないので予約されていない');
   assert.equal(pushesTo(OWNER).length, 1);
+  assert.match(pushesTo(ADMIN).at(-1).body.messages[0].text, /今送り直しました/);
 
   // 申込済みなら送らない
   db = await freshDb();
@@ -190,4 +191,22 @@ test('test モード: テスト用ユーザー以外には何も送らない', a
   await answer(OTHER);
   assert.equal(calls.sends().filter((c) => c.body?.to === OTHER || c.url.endsWith('/reply')).length, 0);
   assert.equal(pending.length, 0);
+});
+
+test('送信中のまま止まったもの（10分以上 pending）は送り直す。送れなかったら塾長に通知', async () => {
+  env();
+  setLessonSchedulerForTest(() => {});
+  await answer(OWNER);
+  await db.query(`insert into parent_line_message_logs (line_user_id, campaign_key, message_type, status, attempts, updated_at)
+                  values ($1, $2, 'push', 'pending', 1, now() - interval '30 minutes')`, [OWNER, LESSON_OFFER_CAMPAIGN]);
+  calls = stubLine({ status: (c) => (c.body?.to === OWNER ? 500 : 200) });
+  const r = await sweepLessonOffers({ now: new Date(Date.now() + 20 * 60e3) });
+  assert.deepEqual(r, { candidates: 1, results: { failed: 1 } });
+  assert.match(pushesTo(ADMIN).at(-1).body.messages[0].text, /送れませんでした/);
+
+  // 次の日の cron で送れる
+  calls = stubLine();
+  const r2 = await sweepLessonOffers({ now: new Date(Date.now() + 20 * 60e3) });
+  assert.deepEqual(r2, { candidates: 1, results: { sent: 1 } });
+  assert.equal(pushesTo(OWNER).length, 1);
 });

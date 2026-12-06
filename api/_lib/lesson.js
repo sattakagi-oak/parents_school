@@ -78,6 +78,9 @@ export async function sendLessonOffer(lineUserId) {
        set status = 'pending', attempts = parent_line_message_logs.attempts + 1,
            error_message = null, updated_at = now()
        where parent_line_message_logs.status not in ('pending', 'sent')
+          -- 送信中のまま関数が止まったもの（10分以上 pending）は送り直す。retry_key が同じなので、
+          -- 実は届いていた場合も LINE 側で二重配信にならない
+          or (parent_line_message_logs.status = 'pending' and parent_line_message_logs.updated_at < now() - interval '10 minutes')
      returning id, retry_key`,
     [lineUserId, LESSON_OFFER_CAMPAIGN],
   );
@@ -109,22 +112,30 @@ export async function sendLessonOffer(lineUserId) {
 
 /**
  * 予約したのに送れていない分を送る（毎日の cron から）。
- * 予約から10分以上たち、3日以内のものだけ。
+ * 予約から5分以上たち、3日以内のものだけ。送り直した・送れなかった、は塾長に通知する。
  */
 export async function sweepLessonOffers({ now = new Date() } = {}) {
   const { rows } = await getDb().query(
     `select distinct e.line_user_id from parent_line_events e
       where e.event_type = $1
-        and e.created_at < $2::timestamptz - interval '10 minutes'
+        and e.created_at < $2::timestamptz - interval '5 minutes'
         and e.created_at > $2::timestamptz - interval '3 days'
         and not exists (select 1 from parent_line_message_logs l
-                         where l.line_user_id = e.line_user_id and l.campaign_key = $3 and l.status in ('sent', 'pending'))`,
+                         where l.line_user_id = e.line_user_id and l.campaign_key = $3
+                           and (l.status = 'sent' or (l.status = 'pending' and l.updated_at >= now() - interval '10 minutes')))`,
     [SCHEDULED_EVENT, now.toISOString(), LESSON_OFFER_CAMPAIGN],
   );
   const results = {};
   for (const r of rows) {
     const s = await sendLessonOffer(r.line_user_id);
     results[s] = (results[s] || 0) + 1;
+    if (s === 'sent') {
+      await notifyAdmins(r.line_user_id, 'lesson_offer_late',
+        '約4分後に送るはずだった個別レッスンの案内が送れていなかったため、今送り直しました。');
+    } else if (s === 'failed') {
+      await notifyAdmins(r.line_user_id, 'lesson_offer_failed',
+        '個別レッスンの案内（チェック数へのメッセージ）が送れませんでした。お手数ですが、チャットから個別に返信してください。');
+    }
   }
   return { candidates: rows.length, results };
 }
