@@ -304,7 +304,7 @@ test('旧入力: シート取得済みの人の「1」「2」でシートは変�
 
 // ---------- 開発用トリガー ----------
 
-test('「テスト開始」: テスト用ユーザーには挨拶＋学年ボタン。他人・productionでは無反応', async () => {
+test('「テスト開始」: テスト用ユーザーには挨拶＋学年ボタン。他人には無反応。productionでもテスト用ユーザーだけ使える', async () => {
   testMode();
   await send(text(OWNER, 'テスト開始'));
   assert.match(lastMessages()[0].text, /^はじめまして、みほ先生です♪/);
@@ -313,9 +313,15 @@ test('「テスト開始」: テスト用ユーザーには挨拶＋学年ボタ
   assert.equal(calls.sends().length, n);
 
   baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true', LINE_TEST_USER_IDS: OWNER });
-  await send(text(OWNER, 'テスト開始'));
+  await send(text(OTHER, 'テスト開始'));
+  await send(text(OTHER, 'テストリセット'));
+  await send(text(OTHER, 'テスト登録 x'));
+  await send(text(OTHER, 'テスト解除'));
+  assert.equal(calls.sends().filter((c) => c.url.endsWith('/reply')).length, n, 'productionでは他人には無反応');
   await send(text(OWNER, 'テストリセット'));
-  assert.equal(calls.sends().length, n, 'productionでは開発トリガー無効');
+  assert.match(lastMessages()[0].text, /リセットしました/);
+  await send(text(OWNER, 'テスト開始'));
+  assert.match(lastMessages()[0].text, /^はじめまして、みほ先生です♪/);
 });
 
 test('「テストリセット」: テスト用ユーザーを友だち追加直後の状態に戻せる', async () => {
@@ -324,7 +330,7 @@ test('「テストリセット」: テスト用ユーザーを友だち追加直
   await send(text(OWNER, 'テストリセット'));
   assert.match(lastMessages()[0].text, /リセットしました/);
   const u = await user(db, OWNER);
-  for (const k of ['education_stage', 'parenting_check_sheet', 'parenting_check_count', 'parenting_check_answered_at', 'manual_followup_status', 'diagnosis_cta_clicked_at']) {
+  for (const k of ['education_stage', 'parenting_check_sheet', 'parenting_check_count', 'parenting_check_answered_at', 'manual_followup_status', 'diagnosis_cta_clicked_at', 'diagnosis_applied_at']) {
     assert.equal(u[k], null, k);
   }
   assert.equal((await logs(db, OWNER)).length, 0);

@@ -19,6 +19,9 @@ import { getUser, setStageAndSheet, setStageOnly, setLegacySheet, setCheckCount,
 import { replyOnce, replyUntracked } from './delivery.js';
 import { getDb } from './db.js';
 import { diagnosisUrl, publicBaseUrl, isNewFlowUser } from './config.js';
+import { lessonFlowFor, scheduleLessonOffer } from './lesson.js';
+import { GREETING_LESSON, SHEET_GUIDE_LESSON, CHECK_THANKS_LESSON } from './lesson-messages.js';
+import { giftVideoMessage } from './messages.js';
 
 export const COMPLETION_CAMPAIGN = 'check:complete';
 
@@ -36,11 +39,13 @@ export function ctaUrlFor(user) {
 }
 
 export async function sendGreeting(lineUserId, replyToken, extra = []) {
-  return replyUntracked(lineUserId, replyToken, greetingMessages(extra), extra.length ? 'greeting:webinar' : 'greeting');
+  const opts = (await lessonFlowFor(lineUserId)) ? { text: GREETING_LESSON } : {};
+  return replyUntracked(lineUserId, replyToken, greetingMessages(extra, opts), extra.length ? 'greeting:webinar' : 'greeting');
 }
 
-function replySheet(lineUserId, replyToken, sheet) {
-  return replyUntracked(lineUserId, replyToken, sheetMessages(sheet, { baseUrl: publicBaseUrl() }), `sheet:${sheet}`);
+async function replySheet(lineUserId, replyToken, sheet) {
+  const opts = { baseUrl: publicBaseUrl(), ...((await lessonFlowFor(lineUserId)) ? { guide: SHEET_GUIDE_LESSON } : {}) };
+  return replyUntracked(lineUserId, replyToken, sheetMessages(sheet, opts), `sheet:${sheet}`);
 }
 
 /** 年代ボタン */
@@ -88,6 +93,7 @@ export async function handleCheckCount(lineUserId, replyToken, value) {
     return 'no_sheet:asked_stage';
   }
   await recordEvent(lineUserId, 'check_count', { count });
+  if (await lessonFlowFor(lineUserId)) return completeLessonFlow(user, replyToken, count);
 
   const offerConsult = Boolean(ctaUrlFor(user));
   const status = await replyOnce(
@@ -98,6 +104,25 @@ export async function handleCheckCount(lineUserId, replyToken, value) {
   const stage = user.education_stage ? stageLabel(user.education_stage) : '年代未回答';
   await notifyAdmins(lineUserId, 'check_count', `チェック数を回答しました：${count}個（${stage}）`);
   return `completed:${status}`;
+}
+
+/**
+ * 個別レッスンの導線: すぐにお礼＋動画、約4分後に個数に合わせたメッセージ（lesson.js）。
+ * 申込済み・申込URL未設定の人には、あとのメッセージは送らない。
+ */
+async function completeLessonFlow(user, replyToken, count) {
+  const lineUserId = user.line_user_id;
+  const baseUrl = publicBaseUrl();
+  const messages = [{ type: 'text', text: baseUrl ? CHECK_THANKS_LESSON : 'チェックありがとうございます😊' }];
+  if (baseUrl) messages.push(giftVideoMessage(baseUrl));
+  if (!user.education_stage) messages.push(stageMessage({ supplement: true }));
+  const status = await replyOnce(lineUserId, replyToken, messages, COMPLETION_CAMPAIGN);
+  const offer = status === 'sent' && Boolean(ctaUrlFor(user));
+  if (offer) await scheduleLessonOffer(lineUserId);
+  const stage = user.education_stage ? stageLabel(user.education_stage) : '年代未回答';
+  await notifyAdmins(lineUserId, 'check_count',
+    `チェック数を回答しました：${count}個（${stage}）${offer ? '\n約4分後に、個数に合わせた個別レッスンの案内を自動で送ります。返信は不要です。' : ''}`);
+  return `completed:${status}${offer ? ':lesson_scheduled' : ''}`;
 }
 
 /**

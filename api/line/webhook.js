@@ -4,7 +4,8 @@
 import { verifySignature, getDisplayName } from '../_lib/line.js';
 import { isValidLineUserId, matchesTestRegisterCode, isTestUser, sendMode } from '../_lib/config.js';
 import { getUser, markFollowed, markBlocked, upsertUser, recordEvent, addTestUser, removeTestUser, isRegisteredTestUser, resetTestUserProgress, markDiagnosisAppliedReported } from '../_lib/users.js';
-import { parsePostback, sendGreeting, handleStage, handleLegacySheet, handleCheckCount } from '../_lib/checklist.js';
+import { parsePostback, sendGreeting, handleStage, handleLegacySheet, handleCheckCount, ctaUrlFor } from '../_lib/checklist.js';
+import { handleLessonAnswer, lessonFlowFor } from '../_lib/lesson.js';
 import { replyUntracked } from '../_lib/delivery.js';
 import { handleWebinarStart, handleWebinarSession, isWebinarStartText, newFriendWebinarMessages, availableSessions, isWebinarInterestText, handleWebinarPending,
   handleWebinarAgree, handleWebinarDecline, isWebinarAbsenceText, handleWebinarAbsence } from '../_lib/webinar.js';
@@ -73,6 +74,9 @@ export async function handleEvent(event) {
         const r = await handleButtonText(userId, replyToken, button);
         if (r) return `message:${r}`;
       }
+      // 個別レッスンの案内への「①/②」（案内に答えていない人だけ。チェック数・旧導線の①②より先に見る）
+      const lesson = await handleLessonAnswer(userId, replyToken, text, { ctaUrlFor });
+      if (lesson) return `message:${lesson}`;
       // チェック数（ボタン、またはシート受取済みの人の手入力。数字だけの入力は未回答の人のみ）
       const count = parseCheckCountText(text);
       if (count) {
@@ -85,7 +89,8 @@ export async function handleEvent(event) {
         await markDiagnosisAppliedReported(userId);
         await recordEvent(userId, 'diagnosis_applied_reported');
         const formUrl = reportFormUrl((await getUser(userId))?.id);
-        await notifyAdmins(userId, 'applied', `個別診断を「申し込みました」と報告がありました。お支払いを確認し、候補日程を送ってください。${formUrl ? `\n\n▶ 面談後のレポート記入はこちら（この方専用・30日有効）\n${formUrl}` : ''}`);
+        const product = (await lessonFlowFor(userId)) ? '個別レッスン' : '個別診断';
+        await notifyAdmins(userId, 'applied', `${product}を「申し込みました」と報告がありました。お支払いを確認し、候補日程を送ってください。${formUrl ? `\n\n▶ 面談後のレポート記入はこちら（この方専用・30日有効）\n${formUrl}` : ''}`);
         return 'message:diagnosis_applied_reported';
       }
       // 無料講座の欠席の連絡（申込中の人だけ）
@@ -142,15 +147,14 @@ async function handleButtonText(userId, replyToken, button) {
   return null;
 }
 
-// 開発用コマンド（production では全て無効 = 通常のメッセージとして扱い、何もしない）
+// 開発用コマンド（production では登録・解除は無効。リセット・開始はテスト用ユーザー本人だけ使える）
 //   「テスト登録 <合言葉>」→ テスト送信対象に登録。合言葉が違う場合は何も返さない（存在を知らせない）
 //   「テスト解除」→ 登録済みなら解除
 //   「テストリセット」→ テスト用ユーザー本人の状態を友だち追加直後に戻す
 //   「テスト開始」→ テスト用ユーザーに友だち追加直後の挨拶＋年代ボタンを送る（既存の自動応答ONのままテストするため）
 // メッセージ本文はログに出さない。
 async function handleDevCommand(userId, replyToken, text) {
-  if (sendMode() === 'production') return null;
-  if (text.startsWith(TEST_REGISTER_PREFIX)) {
+  if (sendMode() !== 'production' && text.startsWith(TEST_REGISTER_PREFIX)) {
     const code = text.slice(TEST_REGISTER_PREFIX.length).trim();
     if (!matchesTestRegisterCode(code)) return 'message:test_register_rejected';
     await addTestUser(userId);
@@ -158,7 +162,7 @@ async function handleDevCommand(userId, replyToken, text) {
     await replyUntracked(userId, replyToken, [{ type: 'text', text: TEST_REGISTERED }], 'test:registered');
     return 'message:test_registered';
   }
-  if (text === TEST_UNREGISTER_TEXT) {
+  if (sendMode() !== 'production' && text === TEST_UNREGISTER_TEXT) {
     if (!(await isRegisteredTestUser(userId))) return 'message:ignored';
     // 解除前に返信（解除後はテスト対象外になり返信できないため）
     await replyUntracked(userId, replyToken, [{ type: 'text', text: TEST_UNREGISTERED }], 'test:unregistered');

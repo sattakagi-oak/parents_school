@@ -161,7 +161,7 @@ export async function resetTestUserProgress(lineUserId) {
             education_stage = null, parenting_check_sheet = null, parenting_check_sheet_source = null,
             parenting_check_sheet_sent_at = null, parenting_check_count = null, parenting_check_answered_at = null,
             manual_followup_status = null, manual_followup_completed_at = null,
-            diagnosis_cta_clicked_at = null, updated_at = now()
+            diagnosis_cta_clicked_at = null, diagnosis_applied_at = null, updated_at = now()
       where line_user_id = $1`,
     [lineUserId],
   );

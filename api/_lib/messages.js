@@ -272,8 +272,8 @@ export function stageMessage({ supplement = false } = {}) {
 }
 
 /** 挨拶＋年代ボタン */
-export function greetingMessages(extra = []) {
-  return [{ type: 'text', text: GREETING }, stageMessage(), ...extra];
+export function greetingMessages(extra = [], { text = GREETING } = {}) {
+  return [{ type: 'text', text }, stageMessage(), ...extra];
 }
 
 /**
@@ -308,7 +308,7 @@ export function parseCheckCountText(text) {
 }
 
 /** チェックリスト画像＋案内＋0〜10個ボタン。baseUrl が無ければ画像は付けない。 */
-export function sheetMessages(sheet, { baseUrl } = {}) {
+export function sheetMessages(sheet, { baseUrl, guide = SHEET_GUIDE } = {}) {
   const messages = [];
   if (baseUrl) {
     messages.push({
@@ -317,7 +317,7 @@ export function sheetMessages(sheet, { baseUrl } = {}) {
       previewImageUrl: `${baseUrl}${SHEETS[sheet].previewPath}?v=${SHEET_IMAGE_VERSION}`,
     });
   }
-  messages.push({ type: 'text', text: SHEET_GUIDE, quickReply: checkCountQuickReply() });
+  messages.push({ type: 'text', text: guide, quickReply: checkCountQuickReply() });
   return messages;
 }
 

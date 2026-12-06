@@ -12,6 +12,7 @@ import { analysisCard, CONSULT_REPLY } from './messages.js';
 import { ctaUrlFor } from './checklist.js';
 import { isNewFlowUser } from './config.js';
 import { notifyAdmins, quote } from './notify.js';
+import { lessonFlowFor, replyLessonCard } from './lesson.js';
 
 export const CONSULT_OFFER_EVENT = 'consult_offer';
 const CARD_EVENT = 'consult_card_sent';
@@ -19,7 +20,7 @@ const CONTEXT_DAYS = 14;
 const MAX_LENGTH = 40;
 
 const NEGATIVE = /いりません|いらない|不要|結構|けっこう|大丈夫|やめ|しません|しない|遠慮|キャンセル|また今度|今はいい|今回は/;
-const EXPLICIT = /個別診断|こべつしんだん|診断|しんだん|個別相談|個別分析|個別面談|こべつそうだん|相談|そうだん|面談/;
+const EXPLICIT = /個別レッスン|こべつれっすん|個別診断|こべつしんだん|診断|しんだん|個別相談|個別分析|個別面談|こべつそうだん|相談|そうだん|面談/;
 const CONTEXTUAL_EXACT = new Set([
   'お願いします', 'お願いいたします', 'おねがいします', 'お願い', 'お願いしたいです', 'お願いしたいのですが',
   'ぜひお願いします', 'ぜひ', 'はいお願いします', 'はい',
@@ -64,6 +65,12 @@ export async function handleConsultText(lineUserId, replyToken, text) {
   const user = await upsertUser(lineUserId);
   const ctaUrl = ctaUrlFor(user);
   if (!ctaUrl) return null; // 申込済み・申込URL未設定
+  // 個別レッスンの導線: 個別レッスンのカード＋見本（「個別診断」と送られても同じ）
+  if (await lessonFlowFor(lineUserId)) {
+    await replyLessonCard(lineUserId, replyToken, ctaUrl, `lesson:${kind}`);
+    await notifyAdmins(lineUserId, 'consult', `個別レッスンの申込カードを自動で送りました：\n${quote(text)}`);
+    return `lesson_card:${kind}`;
+  }
   // 新しい導線の人には、レポートの中身に合わせたカード（それ以外の人は今までどおり）
   const card = analysisCard(ctaUrl, { v2: isNewFlowUser(user) });
   await replyUntracked(lineUserId, replyToken, [{ type: 'text', text: CONSULT_REPLY }, card], 'consult:card');
