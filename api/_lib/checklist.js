@@ -113,7 +113,7 @@ export async function handleCheckCount(lineUserId, replyToken, value) {
 async function completeLessonFlow(user, replyToken, count) {
   const lineUserId = user.line_user_id;
   const baseUrl = publicBaseUrl();
-  const messages = [{ type: 'text', text: baseUrl ? CHECK_THANKS_LESSON : 'チェックありがとうございます😊' }];
+  const messages = [{ type: 'text', text: baseUrl ? CHECK_THANKS_LESSON : CHECK_THANKS_LESSON.split('\n\nお礼に')[0] }];
   if (baseUrl) messages.push(giftVideoMessage(baseUrl));
   if (!user.education_stage) messages.push(stageMessage({ supplement: true }));
   const status = await replyOnce(lineUserId, replyToken, messages, COMPLETION_CAMPAIGN);

@@ -49,6 +49,7 @@ test('テスト用ユーザー: 挨拶・案内から「2日以内」「直接�
   const msgs = last();
   assert.deepEqual(msgs.map((m) => m.type), ['text', 'video']);
   assert.doesNotMatch(msgs[0].text, /2日以内|個別診断/);
+  assert.match(msgs[0].text, /このあと個別にお送りします。\n少々お待ちくださいね。\n\nお礼に、特別動画/);
   assert.equal(pending.length, 1);
   assert.equal(pushesTo(OWNER).length, 0, 'まだ送らない');
   const notice = pushesTo(ADMIN).at(-1).body.messages[0].text;
