@@ -56,16 +56,25 @@ export const CHECK_THANKS_LESSON = `チェックありがとうございます�
 export const LESSON_CHOICE_YES = '① 個別レッスンを受ける';
 export const LESSON_CHOICE_NO = '② 今回は受けない';
 
-const OFFER_TAIL = `個別レッスンでは、
-今の状況を伺いながら
-✨あなたのお子さんにぴったりの「伸びる関わり方」を具体的にお伝えします。
+const OFFER_TAIL = `【個別レッスンとは】
+みほ先生とZoomで30分（1,000円）。
+今のお悩みやお子さんの様子を伺いながら、
+
+・お子さんのタイプと強み
+・今の関わり方で、続けたいところ・変えたいところ
+・今日からできる3つの関わり方（声かけ例つき）
+
+を一緒に整理します。
+
+✨あなたのお子さんにぴったりの「伸びる関わり方」を、具体的にお伝えします。
+レッスンのあとは、内容をまとめたレポートもお届けします📝
 
 「うちの子の場合は？」を知りたい方は👇
 
 ${LESSON_CHOICE_YES}
 ${LESSON_CHOICE_NO}
 
-①か②の番号でお知らせください💕`;
+①か②の番号でお知らせください😊`;
 
 // 学年 × 個数（0〜3 / 4〜7 / 8〜10）。none = 学年の回答がない人（昔の①②で受け取った人）
 const BODIES = {
@@ -281,7 +290,7 @@ export function countRange(count) {
 export function lessonOfferText(stage, count) {
   const key = stageByValue(stage) && BODIES[stage] ? stage : 'none';
   const body = BODIES[key][countRange(count)];
-  return `ありがとうございます‼️
+  return `ありがとうございます！
 チェックは【${count}個】でしたね。
 
 ${body}
