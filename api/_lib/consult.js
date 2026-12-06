@@ -12,7 +12,7 @@ import { analysisCard, CONSULT_REPLY } from './messages.js';
 import { ctaUrlFor } from './checklist.js';
 import { isNewFlowUser } from './config.js';
 import { notifyAdmins, quote } from './notify.js';
-import { lessonFlowFor, replyLessonCard } from './lesson.js';
+import { isLessonUser, replyLessonCard } from './lesson.js';
 
 export const CONSULT_OFFER_EVENT = 'consult_offer';
 const CARD_EVENT = 'consult_card_sent';
@@ -66,7 +66,7 @@ export async function handleConsultText(lineUserId, replyToken, text) {
   const ctaUrl = ctaUrlFor(user);
   if (!ctaUrl) return null; // 申込済み・申込URL未設定
   // 個別レッスンの導線: 個別レッスンのカード＋見本（「個別診断」と送られても同じ）
-  if (await lessonFlowFor(lineUserId)) {
+  if (await isLessonUser(lineUserId, user)) {
     await replyLessonCard(lineUserId, replyToken, ctaUrl, `lesson:${kind}`);
     await notifyAdmins(lineUserId, 'consult', `個別レッスンの申込カードを自動で送りました：\n${quote(text)}`);
     return `lesson_card:${kind}`;

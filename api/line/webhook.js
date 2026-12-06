@@ -5,7 +5,7 @@ import { verifySignature, getDisplayName } from '../_lib/line.js';
 import { isValidLineUserId, matchesTestRegisterCode, isTestUser, sendMode } from '../_lib/config.js';
 import { getUser, markFollowed, markBlocked, upsertUser, recordEvent, addTestUser, removeTestUser, isRegisteredTestUser, resetTestUserProgress, markDiagnosisAppliedReported } from '../_lib/users.js';
 import { parsePostback, sendGreeting, handleStage, handleLegacySheet, handleCheckCount, ctaUrlFor } from '../_lib/checklist.js';
-import { handleLessonAnswer, lessonFlowFor } from '../_lib/lesson.js';
+import { handleLessonAnswer, isLessonUser } from '../_lib/lesson.js';
 import { replyUntracked } from '../_lib/delivery.js';
 import { handleWebinarStart, handleWebinarSession, isWebinarStartText, newFriendWebinarMessages, availableSessions, isWebinarInterestText, handleWebinarPending,
   handleWebinarAgree, handleWebinarDecline, isWebinarAbsenceText, handleWebinarAbsence } from '../_lib/webinar.js';
@@ -89,7 +89,7 @@ export async function handleEvent(event) {
         await markDiagnosisAppliedReported(userId);
         await recordEvent(userId, 'diagnosis_applied_reported');
         const formUrl = reportFormUrl((await getUser(userId))?.id);
-        const product = (await lessonFlowFor(userId)) ? '個別レッスン' : '個別診断';
+        const product = (await isLessonUser(userId)) ? '個別レッスン' : '個別診断';
         await notifyAdmins(userId, 'applied', `${product}を「申し込みました」と報告がありました。お支払いを確認し、候補日程を送ってください。${formUrl ? `\n\n▶ 面談後のレポート記入はこちら（この方専用・30日有効）\n${formUrl}` : ''}`);
         return 'message:diagnosis_applied_reported';
       }

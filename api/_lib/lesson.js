@@ -1,6 +1,6 @@
 // 個別レッスンの導線（チェック数への自動返信）。
 //
-// 対象: LESSON_FLOW_ENABLED=true なら全員。それまではテスト用ユーザー（isTestUser）だけ。
+// 対象: 全員（LESSON_FLOW_ENABLED=test ならテスト用ユーザーだけ、off なら旧導線）。
 //   個数を送った直後: お礼＋動画（reply）
 //   約4分後（LESSON_OFFER_DELAY_SEC、既定240秒）: 個数に合わせたメッセージ＋①②（push・1人1回）
 //     Webhook の処理が返ったあとも waitUntil で待ってから送る。
@@ -26,14 +26,37 @@ const CONSULT_OFFER_EVENT = 'consult_offer';
 const CARD_EVENT = 'consult_card_sent';
 
 /**
- * その人に個別レッスンの導線を使うか。LESSON_FLOW_ENABLED:
- *   true = 全員 / off = だれにも使わない / それ以外（未設定）= テスト用ユーザーだけ
+ * その人に個別レッスンの導線を使うか（2026-12-06 から全員）。LESSON_FLOW_ENABLED:
+ *   未設定・true = 全員 / test = テスト用ユーザーだけ / off = だれにも使わない（旧・個別診断の導線）
  */
 export async function lessonFlowFor(lineUserId) {
   const v = String(process.env.LESSON_FLOW_ENABLED || '').trim().toLowerCase();
-  if (v === 'true') return true;
   if (v === 'off') return false;
-  return isTestUser(lineUserId);
+  if (v === 'test') return isTestUser(lineUserId);
+  return true;
+}
+
+const LESSON_ANSWER_EVENT = 'lesson_flow_answer';
+
+/**
+ * 個別レッスンの導線の人か（カード・案内文・通知の名前に使う）。
+ * まだチェック数を送っていない人、または新しい導線でチェック数を送った人だけ。
+ * 旧導線（個別診断）でチェック数を送った人は、今までどおり個別診断として扱う。
+ */
+export async function isLessonUser(lineUserId, user) {
+  if (!(await lessonFlowFor(lineUserId))) return false;
+  const u = user === undefined ? await getUser(lineUserId) : user;
+  if (!u?.parenting_check_answered_at) return true;
+  const { rows } = await getDb().query(
+    `select 1 from parent_line_events where line_user_id = $1 and event_type = $2 and created_at >= $3 limit 1`,
+    [lineUserId, LESSON_ANSWER_EVENT, u.parenting_check_answered_at],
+  );
+  return rows.length > 0;
+}
+
+/** 新しい導線でチェック数を送ったことを記録する（checklist.js から） */
+export async function markLessonAnswer(lineUserId) {
+  await recordEvent(lineUserId, LESSON_ANSWER_EVENT);
 }
 
 function offerDelayMs() {

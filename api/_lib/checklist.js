@@ -19,7 +19,7 @@ import { getUser, setStageAndSheet, setStageOnly, setLegacySheet, setCheckCount,
 import { replyOnce, replyUntracked } from './delivery.js';
 import { getDb } from './db.js';
 import { diagnosisUrl, publicBaseUrl, isNewFlowUser } from './config.js';
-import { lessonFlowFor, scheduleLessonOffer } from './lesson.js';
+import { lessonFlowFor, isLessonUser, markLessonAnswer, scheduleLessonOffer } from './lesson.js';
 import { GREETING_LESSON, SHEET_GUIDE_LESSON, CHECK_THANKS_LESSON } from './lesson-messages.js';
 import { giftVideoMessage } from './messages.js';
 
@@ -44,7 +44,7 @@ export async function sendGreeting(lineUserId, replyToken, extra = []) {
 }
 
 async function replySheet(lineUserId, replyToken, sheet) {
-  const opts = { baseUrl: publicBaseUrl(), ...((await lessonFlowFor(lineUserId)) ? { guide: SHEET_GUIDE_LESSON } : {}) };
+  const opts = { baseUrl: publicBaseUrl(), ...((await isLessonUser(lineUserId)) ? { guide: SHEET_GUIDE_LESSON } : {}) };
   return replyUntracked(lineUserId, replyToken, sheetMessages(sheet, opts), `sheet:${sheet}`);
 }
 
@@ -112,6 +112,7 @@ export async function handleCheckCount(lineUserId, replyToken, value) {
  */
 async function completeLessonFlow(user, replyToken, count) {
   const lineUserId = user.line_user_id;
+  await markLessonAnswer(lineUserId);
   const baseUrl = publicBaseUrl();
   const messages = [{ type: 'text', text: baseUrl ? CHECK_THANKS_LESSON : CHECK_THANKS_LESSON.split('\n\nお礼に')[0] }];
   if (baseUrl) messages.push(giftVideoMessage(baseUrl));

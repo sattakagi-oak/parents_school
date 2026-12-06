@@ -19,10 +19,10 @@ async function answer(u, stage = 'preschool', count = 5) {
   await send(text(u, `【チェック数】${count}個`));
 }
 
-// テスト用ユーザー = OWNER（LESSON_FLOW_ENABLED 未設定 → テスト用ユーザーだけ新しい導線）
+// テスト用ユーザー = OWNER（LESSON_FLOW_ENABLED=test → テスト用ユーザーだけ新しい導線）
 function env(overrides = {}) {
   baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true', LINE_TEST_USER_IDS: OWNER, ...overrides });
-  delete process.env.LESSON_FLOW_ENABLED;
+  process.env.LESSON_FLOW_ENABLED = 'test';
   for (const [k, v] of Object.entries(overrides)) process.env[k] = v;
 }
 
@@ -155,8 +155,9 @@ test('テスト用ユーザー以外は、今までどおり（お礼＋動画�
   assert.ok(!JSON.stringify(last()).includes(LESSON.name));
 });
 
-test('LESSON_FLOW_ENABLED=true なら全員が新しい導線', async () => {
-  env({ LESSON_FLOW_ENABLED: 'true' });
+test('LESSON_FLOW_ENABLED 未設定（本番）なら全員が新しい導線', async () => {
+  env();
+  delete process.env.LESSON_FLOW_ENABLED;
   await answer(OTHER, 'elementary_upper', 9);
   assert.deepEqual(last().map((m) => m.type), ['text', 'video']);
   await flush();
@@ -188,7 +189,7 @@ test('送れなかった分は cron で送り直す。申込済みの人には�
 
 test('test モード: テスト用ユーザー以外には何も送らない', async () => {
   baseEnv({ LINE_SEND_MODE: 'test', LINE_TEST_USER_IDS: OWNER });
-  delete process.env.LESSON_FLOW_ENABLED;
+  process.env.LESSON_FLOW_ENABLED = 'test';
   await answer(OTHER);
   assert.equal(calls.sends().filter((c) => c.body?.to === OTHER || c.url.endsWith('/reply')).length, 0);
   assert.equal(pending.length, 0);
@@ -210,4 +211,26 @@ test('送信中のまま止まったもの（10分以上 pending）は送り直�
   const r2 = await sweepLessonOffers({ now: new Date(Date.now() + 20 * 60e3) });
   assert.deepEqual(r2, { candidates: 1, results: { sent: 1 } });
   assert.equal(pushesTo(OWNER).length, 1);
+});
+
+test('切り替え前に旧導線でチェック数を送った人は、今までどおり（個別診断のカード・予約なし）', async () => {
+  env({ LESSON_FLOW_ENABLED: 'off' });
+  await answer(OTHER);
+  assert.match(last()[2].text, /個別診断/);
+  // 切り替え後（本番の設定 = 未設定）
+  delete process.env.LESSON_FLOW_ENABLED;
+  await send(text(OTHER, '個別診断'));
+  assert.ok(!JSON.stringify(last()).includes(LESSON.name), '旧導線の人には個別診断のカード');
+  await send(text(OTHER, '【チェック数】4個'));
+  assert.equal(pending.length, 0, '2回目の回答では予約しない');
+  await send(text(OTHER, '申し込みました'));
+  assert.match(pushesTo(ADMIN).at(-1).body.messages[0].text, /個別診断を「申し込みました」/);
+
+  // 切り替え後に初めて送った人は新しい導線
+  await answer(OWNER);
+  assert.deepEqual(last().map((m) => m.type), ['text', 'video']);
+  await send(text(OWNER, '個別診断'));
+  assert.ok(JSON.stringify(last()).includes(LESSON.name));
+  await send(text(OWNER, '申し込みました'));
+  assert.match(pushesTo(ADMIN).at(-1).body.messages[0].text, /個別レッスンを「申し込みました」/);
 });
