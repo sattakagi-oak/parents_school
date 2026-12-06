@@ -51,11 +51,11 @@ export function renderReport(d, { sample = false, base = '' } = {}) {
   const body = `${sample ? '<div class="sample">サンプル（架空の例です）</div>' : ''}
 <header class="head">
   <div class="kicker">PERSONAL DIAGNOSIS REPORT</div>
-  <h1 class="mincho">わが子の強み・伸ばし方<br>個別診断レポート</h1>
+  <h1 class="mincho">わが子の強み・伸ばし方<br>個別レッスン レポート</h1>
   <div class="meta">
     <span>お名前</span><b>${esc(d.family_name)} さま</b>
     <span>お子さん</span><b>${esc(d.child_name)}${d.grade_label ? `（${esc(d.grade_label)}）` : ''}</b>
-    <span>診断日</span><b>${esc(d.date)}</b>
+    <span>実施日</span><b>${esc(d.date)}</b>
     <span>担当</span><b>高木 美保（みほ先生）</b>
   </div>
   ${d.report_no ? `<div class="no">No. ${esc(String(d.report_no).padStart(4, '0'))}</div>` : ''}
@@ -86,7 +86,7 @@ ${actions.map((a, i) => `<div class="act"><span class="num">${i + 1}</span><h3>$
 <footer class="foot"><b>2週間後に「試してみてどうでしたか？」とLINEでお聞きします。</b><br>困ったときは、いつでもこのLINEにどうぞ。<div class="brand">親の学習塾｜スクールオーク</div></footer>`;
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>個別診断レポート｜親の学習塾</title>
+<title>個別レッスン レポート｜親の学習塾</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="${base}/report/report.css"></head>

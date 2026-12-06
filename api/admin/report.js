@@ -45,12 +45,12 @@ function access(request, userId) {
 export function reportMessages(url, data) {
   const name = data?.family_name ? `${data.family_name}さん` : '';
   return [
-    { type: 'text', text: `${name}、先日は個別診断をありがとうございました😊\nお約束の診断レポートをお送りします。` },
+    { type: 'text', text: `${name}、先日は個別レッスンをありがとうございました😊\nお約束のレポートをお送りします。` },
     {
-      type: 'flex', altText: '個別診断レポートが届きました',
+      type: 'flex', altText: '個別レッスンのレポートが届きました',
       contents: { type: 'bubble',
         body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
-          { type: 'text', text: '個別診断レポート', weight: 'bold', size: 'lg', color: '#0b254a' },
+          { type: 'text', text: '個別レッスン レポート', weight: 'bold', size: 'lg', color: '#0b254a' },
           { type: 'text', text: 'わが子の強み・伸ばし方', size: 'sm', color: '#b48a25', weight: 'bold' },
           { type: 'text', text: 'お子さんのタイプと、今日からできる3つの関わり方をまとめました。', size: 'sm', wrap: true, margin: 'md', color: '#56657a' },
         ] },

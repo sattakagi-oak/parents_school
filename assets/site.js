@@ -24,8 +24,8 @@
 // GA4 に送る行動（本番ドメインでだけ gtag がある）
 //   oya_line_click      LINEボタン（cta_id: どのページのどのボタンか）
 //   oya_instagram_click Instagram へのリンク
-//   oya_analysis_click  個別診断ページへのリンク／直接お支払い
-//   oya_analysis_view   個別診断ページを見た
+//   oya_analysis_click  個別レッスンページへのリンク／直接お支払い
+//   oya_analysis_view   個別レッスンページを見た
 (function () {
   function send(name, params) {
     if (typeof window.gtag !== 'function') return;

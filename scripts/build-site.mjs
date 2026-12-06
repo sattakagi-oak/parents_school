@@ -30,7 +30,7 @@ const COL_V = ver('assets/column.css');
 const NAV = [
   ['', 'top', 'トップ'],
   ['about/', 'about', 'みほ先生について'],
-  ['analysis/', 'analysis', '個別診断'],
+  ['analysis/', 'analysis', '個別レッスン'],
   ['column/', 'column', 'コラム'],
   ['events/', 'events', 'イベント'],
 ];

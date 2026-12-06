@@ -177,7 +177,7 @@ export const ANALYSIS_V2 = {
 export const REPORT_SAMPLE = {
   path: '/images/report/sample-teaser.png',
   previewPath: '/images/report/sample-teaser-preview.jpg',
-  version: '20261113',
+  version: '20261206',
 };
 /** 新しい導線の個別診断の案内（見本画像の直後に送る） */
 export const CONSULT_OFFER_V2 = `☝️個別診断を受けると、こんなレポートが届きます（見本）

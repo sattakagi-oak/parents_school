@@ -30,7 +30,7 @@ export async function runReportReminders({ now = new Date() } = {}) {
     const lead = r.reminder_count > 0
       ? 'レポートがまだ未送付です。お手すきのときに記入をお願いします📝'
       : today
-        ? `本日${jstTime(new Date(r.interview_at))}から個別診断です。終わったらレポートの記入をお願いします📝`
+        ? `本日${jstTime(new Date(r.interview_at))}から個別レッスンです。終わったらレポートの記入をお願いします📝`
         : 'レポートの記入をお願いします📝';
     results.push(await notifyAdmins(r.line_user_id, 'report_reminder', `${lead}${url ? `\n▶ ${url}` : ''}`));
   }

@@ -118,6 +118,6 @@ test('面談日時: 保存すると登録され、面談当日10時に1回・2�
   await runReportReminders({ now: new Date('2026-11-24T01:00:00Z') }); // もう送らない
   const n = pushes();
   assert.equal(n.length, 2);
-  assert.match(n[0], /本日10:00から個別診断です[\s\S]*\/admin\/report\/\?user=/);
+  assert.match(n[0], /本日10:00から個別レッスンです[\s\S]*\/admin\/report\/\?user=/);
   assert.match(n[1], /まだ未送付/);
 });
