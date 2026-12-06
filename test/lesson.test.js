@@ -84,7 +84,7 @@ test('学年×個数で本文が変わる（学年なしの人も）', () => {
   assert.match(lessonOfferText('elementary_lower', 3), /宿題や翌日の準備/);
   assert.match(lessonOfferText(null, 8), /^ありがとうございます！\nチェックは【8個】でしたね。\n\nたくさんチェックがついたのは/);
   assert.match(lessonOfferText(null, 8), /少しずつ変わっていきます。\n\n＼「自分でやる！」が増える 個別レッスン／/);
-  for (const t of [lessonOfferText('preschool', 7), lessonOfferText(null, 0)]) assert.match(t, /＼「自分でやる！」が増える 個別レッスン／\n[\s\S]*一緒に見つける30分です☺️\n（30分・1,000円）\n\n「うちの子の場合は？」[\s\S]*①か②の番号でお知らせください😊$/);
+  for (const t of [lessonOfferText('preschool', 7), lessonOfferText(null, 0)]) assert.match(t, /＼「自分でやる！」が増える 個別レッスン／\n[\s\S]*一緒に見つける30分です☺️\n\n「うちの子の場合は？」[\s\S]*①か②の番号でお知らせください😊$/);
 });
 
 test('① → ご案内＋個別レッスンのカード＋見本。2回目の①は反応しない', async () => {
