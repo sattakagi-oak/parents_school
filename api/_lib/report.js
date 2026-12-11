@@ -42,7 +42,7 @@ export const ACTION_PRESETS = [
 const list = (a) => (Array.isArray(a) ? a : []).filter((x) => x && Object.values(x).some((v) => String(v || '').trim()));
 
 /**
- * @param {object} d 入力 { family_name, child_name, grade_label, date, report_no, worry, type, strength, tendency, check_count, view, actions:[{title,ng,ok}], message }
+ * @param {object} d 入力 { family_name, child_name, grade_label, date, report_no, worry, type, strength, tendency, check_count, view, actions:[{title,ng,ok}], message, no_followup }
  * @param {{sample?: boolean, base?: string}} opts
  */
 export function renderReport(d, { sample = false, base = '' } = {}) {
@@ -89,7 +89,7 @@ ${actions.map((a, i) => `<div class="act"><span class="num">${i + 1}</span><h3>$
 <section>${title('みほ先生から')}
 <div class="letter"><img src="${base}/images/representative.jpg" alt="みほ先生"><p>${nl(d.message)}<span class="sign">高木 美保</span></p></div></section>
 
-<footer class="foot"><b>2週間後に「試してみてどうでしたか？」とLINEでお聞きします。</b><br>困ったときは、いつでもこのLINEにどうぞ。<div class="brand">親の学習塾｜スクールオーク</div></footer>`;
+<footer class="foot">${d.no_followup ? '' : '<b>2週間後に「試してみてどうでしたか？」とLINEでお聞きします。</b><br>'}困ったときは、いつでもこのLINEにどうぞ。<div class="brand">親の学習塾｜スクールオーク</div></footer>`;
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>個別レッスン レポート｜親の学習塾</title>

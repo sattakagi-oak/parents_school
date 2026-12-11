@@ -138,3 +138,11 @@ test('タイプ「今回は判断しない」: タイプの欄を出さず番号
   assert.match(normal, /<span class="n">2<\/span>お子さんのタイプ/);
   assert.match(normal, /<span class="n">5<\/span>みほ先生から/);
 });
+
+test('「2週間後にお聞きします」は、no_followup のときだけ入れない', async () => {
+  const { renderReport, SAMPLE_REPORT } = await import('../api/_lib/report.js');
+  assert.match(renderReport(SAMPLE_REPORT), /2週間後に/);
+  const html = renderReport({ ...SAMPLE_REPORT, no_followup: true });
+  assert.doesNotMatch(html, /2週間後/);
+  assert.match(html, /困ったときは、いつでもこのLINEにどうぞ/);
+});
