@@ -121,3 +121,20 @@ test('面談日時: 保存すると登録され、面談当日10時に1回・2�
   assert.match(n[0], /本日10:00から個別レッスンです[\s\S]*\/admin\/report\/\?user=/);
   assert.match(n[1], /まだ未送付/);
 });
+
+test('タイプ「今回は判断しない」: タイプの欄を出さず番号を詰める。案内文にも「タイプ」と書かない', async () => {
+  const { renderReport, SAMPLE_REPORT } = await import('../api/_lib/report.js');
+  const { reportMessages } = await import('../api/admin/report.js');
+  const d = { ...SAMPLE_REPORT, type: 'none', strength: '', tendency: '', check_count: '' };
+  const html = renderReport(d);
+  assert.doesNotMatch(html, /お子さんのタイプ|わが子の強み|チェックリスト|事前アンケート/);
+  assert.match(html, /<span class="n">4<\/span>みほ先生から/);
+  assert.doesNotMatch(JSON.stringify(reportMessages('https://example.test/r', d)), /タイプ|強み/);
+  const withStrength = renderReport({ ...d, strength: '作戦を立てて解ける' });
+  assert.match(withStrength, /<span class="n">2<\/span>お子さんの強み/);
+  assert.match(withStrength, /作戦を立てて解ける/);
+  assert.doesNotMatch(withStrength, /お子さんのタイプ/);
+  const normal = renderReport(SAMPLE_REPORT);
+  assert.match(normal, /<span class="n">2<\/span>お子さんのタイプ/);
+  assert.match(normal, /<span class="n">5<\/span>みほ先生から/);
+});

@@ -8,6 +8,7 @@
 import { checkBearer, json } from '../_lib/auth.js';
 import { getDb } from '../_lib/db.js';
 import { stageLabel } from '../_lib/messages.js';
+import { TYPE_NONE } from '../_lib/report.js';
 import { publicBaseUrl } from '../_lib/config.js';
 import { verifyFormKey } from '../_lib/report-link.js';
 import { pushMessage } from '../_lib/line.js';
@@ -43,6 +44,7 @@ function access(request, userId) {
 
 /** 本人に送るメッセージ（カードを押すとレポートが開く） */
 export function reportMessages(url, data) {
+  const noType = data?.type === TYPE_NONE;
   const name = data?.family_name ? `${data.family_name}さん` : '';
   return [
     { type: 'text', text: `${name}、先日は個別レッスンをありがとうございました😊\nお約束のレポートをお送りします。` },
@@ -51,8 +53,8 @@ export function reportMessages(url, data) {
       contents: { type: 'bubble',
         body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
           { type: 'text', text: '個別レッスン レポート', weight: 'bold', size: 'lg', color: '#0b254a' },
-          { type: 'text', text: 'わが子の強み・伸ばし方', size: 'sm', color: '#b48a25', weight: 'bold' },
-          { type: 'text', text: 'お子さんのタイプと、今日からできる3つの関わり方をまとめました。', size: 'sm', wrap: true, margin: 'md', color: '#56657a' },
+          { type: 'text', text: noType && !data.strength ? '今日からの関わり方' : 'わが子の強み・伸ばし方', size: 'sm', color: '#b48a25', weight: 'bold' },
+          { type: 'text', text: noType ? '面談の内容と、今日からできる3つの関わり方をまとめました。' : 'お子さんのタイプと、今日からできる3つの関わり方をまとめました。', size: 'sm', wrap: true, margin: 'md', color: '#56657a' },
         ] },
         footer: { type: 'box', layout: 'vertical', contents: [
           { type: 'button', style: 'primary', color: '#0b254a', action: { type: 'uri', label: 'レポートを見る', uri: url } },

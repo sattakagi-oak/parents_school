@@ -13,6 +13,8 @@ export const TYPES = [
   { key: 'kyokan', name: '共感型', desc: '「一緒に」が安心につながるタイプ。', tip: '最初は隣で一緒に始め、少しずつ離れていくと動き出せます。' },
   { key: 'mokuhyo', name: '目標型', desc: 'ゴールが見えると集中しやすいタイプ。', tip: '「ここまでできたら完了」と終わりを見せると集中できます。' },
 ];
+/** 面談でお子さんの様子が十分に聞けず、タイプを判断しないとき。レポートにタイプの欄を出さない（強みがあれば強みだけ出す） */
+export const TYPE_NONE = 'none';
 export const typeByKey = (k) => TYPES.find((t) => t.key === k) || null;
 
 /** 親の関わりの傾向。説明は定型文（みほ先生は選ぶだけ） */
@@ -48,10 +50,13 @@ export function renderReport(d, { sample = false, base = '' } = {}) {
   const n = Number(d.check_count);
   const hasCount = d.check_count !== '' && d.check_count != null && Number.isFinite(n);
   const actions = list(d.actions).slice(0, 3);
+  const noType = d.type === TYPE_NONE;
+  let no = 0;
+  const title = (s) => `<h2 class="sec-title mincho"><span class="n">${++no}</span>${s}</h2>`;
   const body = `${sample ? '<div class="sample">サンプル（架空の例です）</div>' : ''}
 <header class="head">
   <div class="kicker">PERSONAL DIAGNOSIS REPORT</div>
-  <h1 class="mincho">わが子の強み・伸ばし方<br>個別レッスン レポート</h1>
+  <h1 class="mincho">${noType && !d.strength ? '今日からの関わり方' : 'わが子の強み・伸ばし方'}<br>個別レッスン レポート</h1>
   <div class="meta">
     <span>お名前</span><b>${esc(d.family_name)} さま</b>
     <span>お子さん</span><b>${esc(d.child_name)}${d.grade_label ? `（${esc(d.grade_label)}）` : ''}</b>
@@ -61,26 +66,27 @@ export function renderReport(d, { sample = false, base = '' } = {}) {
   ${d.report_no ? `<div class="no">No. ${esc(String(d.report_no).padStart(4, '0'))}</div>` : ''}
 </header>
 
-<section><h2 class="sec-title mincho"><span class="n">1</span>今回のお悩み</h2>
-<div class="worry">「${nl(d.worry)}」<small>（事前アンケートと面談でお聞きした内容より）</small></div></section>
+<section>${title('今回のお悩み')}
+<div class="worry">「${nl(d.worry)}」<small>（${noType ? '面談' : '事前アンケートと面談'}でお聞きした内容より）</small></div></section>
 
-<section><h2 class="sec-title mincho"><span class="n">2</span>お子さんのタイプ</h2>
+${noType ? (d.strength ? `<section>${title('お子さんの強み')}
+<div class="type-one"><p class="strength"><span>強み</span>${esc(d.strength)}</p></div></section>` : '') : `<section>${title('お子さんのタイプ')}
 ${t ? `<div class="type-one"><b class="mincho">${esc(t.name)}</b><p>${esc(t.desc)}</p>${d.strength ? `<p class="strength"><span>強み</span>${esc(d.strength)}</p>` : ''}</div>
-<div class="type-desc"><b>このタイプに届きやすい関わり方：</b>${esc(t.tip)}</div>` : ''}</section>
+<div class="type-desc"><b>このタイプに届きやすい関わり方：</b>${esc(t.tip)}</div>` : ''}</section>`}
 
-<section><h2 class="sec-title mincho"><span class="n">3</span>いまの関わり方の見立て</h2>
-<div class="check">
+<section>${title('いまの関わり方の見立て')}
+${hasCount || d.tendency ? `<div class="check">
   ${hasCount ? `<div class="score"><b>${n}<small>/10</small></b><span>チェックリスト</span><div class="bar"><i style="width:${n * 10}%"></i></div></div>` : ''}
   <div class="tend">${d.tendency ? `多かったのは <b>「${esc(d.tendency)}」</b><ul><li>${esc(tendencyDesc(d.tendency))}</li></ul>` : ''}</div>
-</div>
+</div>` : ''}
 ${d.view ? `<div class="cause" style="margin-top:12px">${nl(d.view)}</div>` : ''}</section>
 
-<section><h2 class="sec-title mincho"><span class="n">4</span>今日からできる3つの関わり方</h2>
+<section>${title('今日からできる3つの関わり方')}
 ${actions.map((a, i) => `<div class="act"><span class="num">${i + 1}</span><h3>${esc(a.title)}</h3>
 <div class="say">${a.ng ? `<div class="ng">${esc(a.ng)}</div>` : ''}${a.ok ? `<div class="ok">${esc(a.ok)}</div>` : ''}</div></div>`).join('')}
 </section>
 
-<section><h2 class="sec-title mincho"><span class="n">5</span>みほ先生から</h2>
+<section>${title('みほ先生から')}
 <div class="letter"><img src="${base}/images/representative.jpg" alt="みほ先生"><p>${nl(d.message)}<span class="sign">高木 美保</span></p></div></section>
 
 <footer class="foot"><b>2週間後に「試してみてどうでしたか？」とLINEでお聞きします。</b><br>困ったときは、いつでもこのLINEにどうぞ。<div class="brand">親の学習塾｜スクールオーク</div></footer>`;

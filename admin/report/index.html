@@ -81,7 +81,7 @@
 
       <div class="card"><h2><span class="n">2</span>お子さんのタイプ</h2>
         <div class="chips" data-name="type"></div>
-        <p class="sub">選ぶと、タイプの説明と「届きやすい関わり方」がレポートに自動で入ります。</p>
+        <p class="sub">選ぶと、タイプの説明と「届きやすい関わり方」がレポートに自動で入ります。お子さんの様子が聞けなかったときは「今回は判断しない」を選ぶと、タイプはレポートに出ません（強みを書けば、強みだけ出ます）。</p>
         <label>お子さんの強み（1行・空欄なら出しません）</label>
         <input type="text" name="strength" placeholder="例：好きなことには、2時間でも集中できる">
       </div>
@@ -128,7 +128,7 @@
   var qs = new URLSearchParams(location.search);
   var link = qs.get('k') ? { user: qs.get('user'), exp: qs.get('exp'), k: qs.get('k') } : null;
 
-  var TYPES = [['jiyu','自由型'],['kodawari','こだわり型'],['kyokan','共感型'],['mokuhyo','目標型']];
+  var TYPES = [['jiyu','自由型'],['kodawari','こだわり型'],['kyokan','共感型'],['mokuhyo','目標型'],['none','今回は判断しない']];
   var TENDENCIES = ['先回り','管理しすぎ','口出し','比較','結果へのこだわり'];
   var ACTION_PRESETS = [
     ['始める時間を、子どもに決めてもらう','宿題やったの？','今日は何時から始める？'],
