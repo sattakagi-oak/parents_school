@@ -11,7 +11,7 @@ import { handleWebinarStart, handleWebinarSession, isWebinarStartText, newFriend
   handleWebinarAgree, handleWebinarDecline, isWebinarAbsenceText, handleWebinarAbsence } from '../_lib/webinar.js';
 import {
   TEST_REGISTER_PREFIX, TEST_UNREGISTER_TEXT, TEST_REGISTERED, TEST_UNREGISTERED,
-  TEST_RESET_TEXT, TEST_RESET_DONE, TEST_START_TEXT, legacySheetFor, isAnalysisAppliedText, parseCheckCountText, parseButtonText,
+  TEST_RESET_TEXT, TEST_RESET_DONE, TEST_START_TEXT, legacySheetFor, isAnalysisAppliedText, mentionsLesson, parseCheckCountText, parseButtonText,
 } from '../_lib/messages.js';
 import { log, errorSummary } from '../_lib/log.js';
 import { notifyAdmins, quote, describeMessage } from '../_lib/notify.js';
@@ -121,7 +121,9 @@ export async function handleEvent(event) {
         if (r) return `message:${r}`;
       }
       // それ以外のメッセージは美穂先生（LINE公式アカウントのチャット）が対応する。自動返信せず、通知だけ送る。
-      await notifyAdmins(userId, 'message', `メッセージが届きました：\n${quote(text)}`);
+      // 個別レッスンの話なら、申し込みの報告がなくても記入画面のリンクを付ける（リンクが届かない漏れを防ぐ）
+      const lessonUrl = mentionsLesson(text) ? reportFormUrl((await upsertUser(userId)).id) : null;
+      await notifyAdmins(userId, 'message', `メッセージが届きました：\n${quote(text)}${lessonUrl ? `\n\n▶ 個別レッスンのレポート記入はこちら（この方専用・30日有効）\n${lessonUrl}` : ''}`);
       return 'message:ignored';
     }
     default:

@@ -198,7 +198,17 @@ export const ANALYSIS_APPLIED_TEXTS = [
 
 export function isAnalysisAppliedText(text) {
   const t = String(text || '').replace(/[\s　！!。．.、,♪〜～ー]/g, '');
-  return ANALYSIS_APPLIED_TEXTS.some((k) => t.startsWith(k));
+  if (ANALYSIS_APPLIED_TEXTS.some((k) => t.startsWith(k))) return true;
+  // 「先ほど申し込みました」「お申し込みさせていただきました」など、文の途中にある報告も拾う。
+  // 長文・質問・まだの連絡・無料講座や園・塾などの話は除く（申込済みと誤って記録しないため）
+  if (t.length > 80 || /講座|セミナー|ウェビナー|塾|学校|園|習い事|[?？]|ましたか|たら|まだ|できません|できない|でしょうか/.test(t)) return false;
+  return APPLIED_ANYWHERE.test(t);
+}
+const APPLIED_ANYWHERE = /(申し?込み?|申し?込みを?|決済|お?支払い?を?)(が|を|も)?(完了)?(しました|ました|いたしました|致しました|させていただきました|させて頂きました|済みました|済ませました|終わりました|完了です|済みです)/;
+
+/** 個別レッスン・個別相談などに触れているメッセージか（通知にレポート記入画面のリンクを付ける目安） */
+export function mentionsLesson(text) {
+  return /個別(レッスン|相談|診断|分析|面談)|面談/.test(String(text || '').normalize('NFKC'));
 }
 
 // ------------------------------------------------------------

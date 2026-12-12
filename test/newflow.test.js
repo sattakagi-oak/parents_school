@@ -2,7 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { baseEnv, freshDb, stubLine, signedRequest, ev, postback, OWNER, OTHER } from './helpers.js';
 import { POST as webhook } from '../api/line/webhook.js';
-import { REPORT_SAMPLE } from '../api/_lib/messages.js';
+import { REPORT_SAMPLE, isAnalysisAppliedText } from '../api/_lib/messages.js';
 
 let db, calls;
 const send = (...events) => webhook(signedRequest({ destination: 'Uxxx', events }));
@@ -52,4 +52,25 @@ test('「申し込みました」の通知に、その方専用の記入フォ�
   const n = calls.sends().filter((c) => c.url.endsWith('/push') && c.body.to === ADMIN).map((c) => c.body.messages[0].text).at(-1);
   assert.match(n, /候補日程を送ってください/);
   assert.match(n, /https:\/\/example\.test\/admin\/report\/\?user=[0-9a-f-]{36}&exp=\d+&k=[0-9a-f]{64}/);
+});
+
+test('「申し込みました」の言い方の違いを拾い、質問・無料講座などは拾わない', () => {
+  for (const t of ['申し込みました！', '先ほど申し込みました', '個別レッスン申し込みました。よろしくお願いします', 'お申し込みさせていただきました',
+    '申し込みが完了しました', 'こんにちは。お支払い完了しました', '決済しました', '今、申込みいたしました']) assert.equal(isAnalysisAppliedText(t), true, t);
+  for (const t of ['まだ申し込みできていません', 'どうやって申し込みますか？', '無料講座に先ほど申し込みました', '先週、塾の申し込みをしました',
+    'もう申し込みしましたか', '申し込みたいです', '支払い方法を教えてください', '相談したいです', 'ありがとうございました']) assert.equal(isAnalysisAppliedText(t), false, t);
+});
+
+test('申し込みの報告がなくても、個別レッスン・個別相談の連絡なら通知に記入画面のリンクが付く', async () => {
+  baseEnv({ LINE_SEND_MODE: 'production', LINE_SEND_ENABLED: 'true' });
+  const ADMIN = 'U' + 'a'.repeat(32);
+  await db.query('insert into parent_line_notify_targets (line_user_id) values ($1)', [ADMIN]);
+  const notice = () => calls.sends().filter((c) => c.url.endsWith('/push') && c.body.to === ADMIN).at(-1).body.messages[0].text;
+  await send(text(OWNER, 'ご返信ありがとうございます！本日21時半〜　個別相談よろしくお願いいたします。相談では、年長の長男についてお話ししたいです。'));
+  assert.match(notice(), /メッセージが届きました/);
+  assert.match(notice(), /\/admin\/report\/\?user=[0-9a-f-]{36}&exp=\d+&k=[0-9a-f]{64}/);
+  const { rows } = await db.query('select diagnosis_applied_at from parent_line_users where line_user_id = $1', [OWNER]);
+  assert.equal(rows[0].diagnosis_applied_at, null); // 申込済みにはしない（支払いの確認は人が行う）
+  await send(text(OWNER, '今日は子どもが早く寝ました'));
+  assert.doesNotMatch(notice(), /admin\/report/);
 });
